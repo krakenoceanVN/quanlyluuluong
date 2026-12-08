@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { FlowService } from '../flow/flow.service';
 import { BusinessConflictException } from '../common/app.exceptions';
 import { paginate, Paginated } from '../common/dto/pagination.dto';
+import { naturalCompare } from '../common/sort';
 import { CreateLinkDto, ReplaceLinkAdsDto, UpdateLinkAdDto, UpdateLinkDto } from './dto/link.dto';
 
 @Injectable()
@@ -34,16 +35,16 @@ export class LinksService {
         { note: { contains: keyword, mode: 'insensitive' } },
       ];
     }
-    const [rows, total] = await this.prisma.$transaction([
-      this.prisma.link.findMany({
-        where,
-        orderBy: [{ name: 'asc' }, { createdAt: 'asc' }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-        include: { _count: { select: { linkAds: { where: { deletedAt: null } } } } },
-      }),
-      this.prisma.link.count({ where }),
-    ]);
+    // Sắp xếp số > chữ cái > pinyin không làm được bằng ORDER BY của Postgres,
+    // nên lấy hết rồi sắp xếp + cắt trang ở đây (bảng link nhỏ).
+    const all = await this.prisma.link.findMany({
+      where,
+      orderBy: [{ createdAt: 'asc' }],
+      include: { _count: { select: { linkAds: { where: { deletedAt: null } } } } },
+    });
+    all.sort((a, b) => naturalCompare(a.name, b.name)); // sort ổn định → trùng tên giữ thứ tự createdAt
+    const total = all.length;
+    const rows = all.slice((page - 1) * pageSize, page * pageSize);
     const items = rows.map((l) => ({
       id: l.id,
       name: l.name,
