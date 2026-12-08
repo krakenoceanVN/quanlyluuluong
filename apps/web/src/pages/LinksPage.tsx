@@ -24,7 +24,7 @@ export default function LinksPage() {
   const qc = useQueryClient();
   const { message } = App.useApp();
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(50);
   const [keyword, setKeyword] = useState('');
   const deb = useDebounce(keyword);
   const [showForm, setShowForm] = useState(false);
