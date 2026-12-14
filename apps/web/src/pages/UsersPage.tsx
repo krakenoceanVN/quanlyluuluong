@@ -8,14 +8,14 @@ import { createUser, deleteUser, listUsers, updateUser } from '../api/endpoints'
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth';
 import { useDebounce } from '../hooks';
-import type { UserRow } from '../types';
+import { ROLE_LABEL, type UserRole, type UserRow } from '../types';
 
 export default function UsersPage() {
   const qc = useQueryClient();
   const { message } = App.useApp();
   const { user: me } = useAuth();
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(50);
   const [keyword, setKeyword] = useState('');
   const deb = useDebounce(keyword);
   const [showForm, setShowForm] = useState(false);
@@ -43,7 +43,7 @@ export default function UsersPage() {
   };
 
   const save = useMutation({
-    mutationFn: (v: { username?: string; password?: string; role: 'ADMIN' | 'OPERATOR' }) =>
+    mutationFn: (v: { username?: string; password?: string; role: UserRole }) =>
       editing
         ? updateUser(editing.id, { role: v.role, password: v.password || undefined })
         : createUser({ username: v.username!, password: v.password!, role: v.role }),
@@ -82,7 +82,9 @@ export default function UsersPage() {
       title: '角色',
       dataIndex: 'role',
       width: 140,
-      render: (v: string) => <Tag color={v === 'ADMIN' ? 'purple' : 'default'}>{v === 'ADMIN' ? '管理员' : '操作员'}</Tag>,
+      render: (v: UserRole) => (
+        <Tag color={v === 'ADMIN' ? 'purple' : v === 'VIEWER' ? 'cyan' : 'default'}>{ROLE_LABEL[v] ?? v}</Tag>
+      ),
     },
     {
       title: '创建时间',
@@ -198,6 +200,7 @@ export default function UsersPage() {
               options={[
                 { value: 'OPERATOR', label: '操作员（OPERATOR）' },
                 { value: 'ADMIN', label: '管理员（ADMIN）' },
+                { value: 'VIEWER', label: '只读（VIEWER）· 只能查看，不能新建/修改/删除' },
               ]}
             />
           </Form.Item>

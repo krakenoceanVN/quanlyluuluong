@@ -6,14 +6,16 @@ import PageHead from '../components/PageHead';
 import { createTracker, deleteTracker, listTrackers, updateTracker } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { useDebounce } from '../hooks';
+import { useReadOnly } from '../auth';
 import type { Tracker } from '../types';
 
 export default function TrackersPage() {
   const qc = useQueryClient();
   const { message } = App.useApp();
+  const readOnly = useReadOnly();
   const nav = useNavigate();
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(50);
   const [keyword, setKeyword] = useState('');
   const deb = useDebounce(keyword);
   const [editing, setEditing] = useState<Tracker | null>(null);
@@ -58,7 +60,7 @@ export default function TrackersPage() {
       title: '名称',
       dataIndex: 'name',
       render: (v: string, r: Tracker) => (
-        <a onClick={() => setEditing(r)} title="点击在右侧编辑">
+        <a onClick={() => setEditing(r)} title={readOnly ? '点击在右侧查看' : '点击在右侧编辑'}>
           {v}
         </a>
       ),
@@ -66,19 +68,28 @@ export default function TrackersPage() {
     { title: '描述', dataIndex: 'description' },
     {
       title: '链接',
-      dataIndex: 'usageCount',
-      width: 80,
-      align: 'center' as const,
-      render: (v: number) => (
-        <Tag
-          color={v ? 'green' : 'default'}
-          style={{ cursor: v ? 'pointer' : 'default' }}
-          onClick={() => v && nav('/links')}
-          title={v ? '点击前往链接管理查看' : ''}
-        >
-          {v}
-        </Tag>
-      ),
+      dataIndex: 'links',
+      width: 240,
+      render: (links: Tracker['links'], r: Tracker) => {
+        if (!r.usageCount) return <Tag>0</Tag>;
+        if (!links) return <Tag color="green">{r.usageCount}</Tag>;
+        return (
+          <Space size={[4, 4]} wrap>
+            {links.map((l) => (
+              <Tag
+                key={l.id}
+                color={l.status ? 'green' : 'default'}
+                style={{ cursor: 'pointer', marginInlineEnd: 0 }}
+                onClick={() => nav('/links')}
+                title={`短码 ${l.shortCode}${l.status ? '' : '（链接已关闭）'} · 点击前往链接管理`}
+              >
+                {l.name}
+                {l.status ? '' : '（已关闭）'}
+              </Tag>
+            ))}
+          </Space>
+        );
+      },
     },
     {
       title: '编辑',
@@ -119,7 +130,7 @@ export default function TrackersPage() {
               rowKey="id"
               size="middle"
               loading={isFetching}
-              columns={columns}
+              columns={readOnly ? columns.filter((c) => c.title !== '编辑') : columns}
               dataSource={data?.items ?? []}
               scroll={{ x: 'max-content' }}
               pagination={{
@@ -137,10 +148,25 @@ export default function TrackersPage() {
         </Col>
         <Col xs={24} lg={10}>
           <Card
-            title={editing ? `编辑统计 · ${editing.name}` : '新建统计'}
-            extra={editing && <Button size="small" onClick={() => setEditing(null)}>改为新建</Button>}
+            title={
+              readOnly
+                ? editing
+                  ? `查看统计 · ${editing.name}`
+                  : '查看统计（点击左侧名称）'
+                : editing
+                  ? `编辑统计 · ${editing.name}`
+                  : '新建统计'
+            }
+            extra={
+              editing &&
+              !readOnly && (
+                <Button size="small" onClick={() => setEditing(null)}>
+                  改为新建
+                </Button>
+              )
+            }
           >
-            <Form form={form} layout="vertical" onFinish={(v) => save.mutate(v)}>
+            <Form form={form} layout="vertical" disabled={readOnly} onFinish={(v) => save.mutate(v)}>
               <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入统计名称' }]}>
                 <Input placeholder="如 11-02-03" />
               </Form.Item>
@@ -150,12 +176,14 @@ export default function TrackersPage() {
               <Form.Item name="code" label="统计代码" extra="贴入第三方统计代码，提交即可生效">
                 <Input.TextArea rows={6} placeholder='<script src="//js.users.51.la/…"></script>' style={{ fontFamily: 'monospace', fontSize: 12 }} />
               </Form.Item>
+              {!readOnly && (
               <Space style={{ justifyContent: 'flex-end', width: '100%' }}>
                 <Button onClick={() => { setEditing(null); form.resetFields(); }}>取消</Button>
                 <Button type="primary" htmlType="submit" loading={save.isPending}>
                   提交
                 </Button>
               </Space>
+              )}
             </Form>
           </Card>
         </Col>

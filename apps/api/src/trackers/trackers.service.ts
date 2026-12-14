@@ -45,22 +45,31 @@ export class TrackersService {
         orderBy: { createdAt: 'asc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: { _count: { select: { links: true } } },
+        include: {
+          // Bound links that are not deleted (disabled links included — they still hold the binding).
+          links: {
+            where: { link: { deletedAt: null } },
+            select: { link: { select: { id: true, name: true, shortCode: true, status: true } } },
+          },
+        },
       }),
       this.prisma.tracker.count({ where }),
     ]);
-    // _count.links includes deleted-link rows; recompute accurate active usage
-    const items = await Promise.all(
-      rows.map(async (t) => ({
+    const items = rows.map((t) => {
+      const links = t.links
+        .map((lt) => lt.link)
+        .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+      return {
         id: t.id,
         name: t.name,
         description: t.description,
         code: t.code,
-        usageCount: await this.usageCount(t.id),
+        usageCount: links.length,
+        links,
         createdAt: t.createdAt,
         updatedAt: t.updatedAt,
-      })),
-    );
+      };
+    });
     return paginate(items, total, page, pageSize);
   }
 

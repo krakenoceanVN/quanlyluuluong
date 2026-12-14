@@ -1,9 +1,10 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
+import type { UserRole } from './roles.decorator';
 
 export interface AuthUser {
   userId: string;
   username: string;
-  role: 'ADMIN' | 'OPERATOR';
+  role: UserRole;
 }
 
 export const CurrentUser = createParamDecorator(

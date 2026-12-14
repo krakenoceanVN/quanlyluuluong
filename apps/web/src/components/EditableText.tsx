@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Input, type InputRef } from 'antd';
+import { useReadOnly } from '../auth';
 
 /**
  * Click-to-edit text. Enter confirms, Esc cancels, blur cancels.
  * `parse` lets numeric fields validate/normalise before saving.
+ * Read-only accounts (VIEWER) just see the text, without the edit affordance.
  */
 export default function EditableText({
   value,
@@ -29,6 +31,7 @@ export default function EditableText({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(value));
   const ref = useRef<InputRef>(null);
+  const readOnly = useReadOnly();
 
   useEffect(() => {
     if (editing) {
@@ -46,6 +49,12 @@ export default function EditableText({
     if (normalised !== String(value)) onSave(normalised);
     setEditing(false);
   };
+
+  const text = (display ? display(value) : String(value)) || <span style={{ color: '#b7bccb' }}>—</span>;
+
+  if (readOnly) {
+    return <span style={{ display: 'inline-block', minWidth: 36, textAlign: align }}>{text}</span>;
+  }
 
   if (editing) {
     return (
@@ -83,7 +92,7 @@ export default function EditableText({
         textAlign: align,
       }}
     >
-      {(display ? display(value) : String(value)) || <span style={{ color: '#b7bccb' }}>—</span>}
+      {text}
     </span>
   );
 }

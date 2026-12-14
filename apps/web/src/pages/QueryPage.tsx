@@ -17,12 +17,14 @@ import EditableText from '../components/EditableText';
 import { getTraffic, updateAd, updateLinkAd } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { fmt, useDebounce } from '../hooks';
+import { useReadOnly } from '../auth';
 import { naturalCompare } from '../utils/sort';
 import type { TrafficLink } from '../types';
 
 export default function QueryPage() {
   const qc = useQueryClient();
   const { message } = App.useApp();
+  const readOnly = useReadOnly();
   const [range, setRange] = useState<[Dayjs, Dayjs]>([dayjs().subtract(6, 'day'), dayjs()]);
   const [linkName, setLinkName] = useState('');
   const [adName, setAdName] = useState('');
@@ -90,12 +92,13 @@ export default function QueryPage() {
           size="small"
           checked={v}
           loading={patch.isPending}
+          disabled={readOnly}
           onChange={(checked) => patch.mutate({ linkId, adId: r.adId, status: checked })}
         />
       ),
     },
     {
-      title: '备注（= 广告描述 · 跨链接同步）',
+      title: readOnly ? '备注' : '备注（= 广告描述 · 跨链接同步）',
       dataIndex: 'note',
       render: (v: string, r: TrafficLink['ads'][number]) => (
         <EditableText

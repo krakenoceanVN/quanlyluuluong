@@ -1,3 +1,4 @@
+import type { UserRole } from '../common/decorators/roles.decorator';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -36,7 +37,7 @@ export class AuthService {
     return this.issueTokens(user.id, user.username, user.role);
   }
 
-  private async issueTokens(sub: string, username: string, role: 'ADMIN' | 'OPERATOR') {
+  private async issueTokens(sub: string, username: string, role: UserRole) {
     const base = { sub, username, role };
     const accessToken = await this.jwt.signAsync(
       { ...base, type: 'access' },

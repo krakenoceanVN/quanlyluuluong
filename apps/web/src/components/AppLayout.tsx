@@ -11,6 +11,7 @@ import {
 } from '@ant-design/icons';
 import { useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth';
+import { ROLE_LABEL } from '../types';
 import { useIsMobile } from '../hooks';
 
 const { Sider, Content } = Layout;
@@ -80,7 +81,7 @@ export default function AppLayout() {
                 {user?.username?.[0]?.toUpperCase() ?? 'U'}
               </Avatar>
               <Typography.Text style={{ color: '#cfd4e2', fontSize: 13 }}>
-                {user?.username} · {user?.role === 'ADMIN' ? '管理员' : '操作员'}
+                {user?.username} · {user ? ROLE_LABEL[user.role] : ''}
               </Typography.Text>
             </div>
           </Dropdown>

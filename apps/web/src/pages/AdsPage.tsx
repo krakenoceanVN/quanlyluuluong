@@ -8,6 +8,7 @@ import UrlCell from '../components/UrlCell';
 import { adLinks, createAd, deleteAd, listAds, setAdStatus, updateAd } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { useDebounce } from '../hooks';
+import { useReadOnly } from '../auth';
 import { naturalCompare } from '../utils/sort';
 import type { Ad } from '../types';
 
@@ -15,8 +16,9 @@ export default function AdsPage() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const { message } = App.useApp();
+  const readOnly = useReadOnly();
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(50);
   const [keyword, setKeyword] = useState('');
   const deb = useDebounce(keyword);
   const [showForm, setShowForm] = useState(false);
@@ -106,7 +108,12 @@ export default function AdsPage() {
       width: 80,
       align: 'center' as const,
       render: (v: boolean, r: Ad) => (
-        <Switch size="small" checked={v} onChange={(c) => toggle.mutate({ id: r.id, status: c })} />
+        <Switch
+          size="small"
+          checked={v}
+          disabled={readOnly}
+          onChange={(c) => toggle.mutate({ id: r.id, status: c })}
+        />
       ),
     },
     {
@@ -145,9 +152,11 @@ export default function AdsPage() {
               }}
               style={{ width: 240 }}
             />
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-              新建广告
-            </Button>
+            {!readOnly && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+                新建广告
+              </Button>
+            )}
           </Space>
         }
       />
@@ -155,7 +164,7 @@ export default function AdsPage() {
         <Table
           rowKey="id"
           loading={isFetching}
-          columns={columns}
+          columns={readOnly ? columns.filter((c) => c.title !== '编辑') : columns}
           dataSource={data?.items ?? []}
           scroll={{ x: 'max-content' }}
           pagination={{
