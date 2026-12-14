@@ -1,5 +1,18 @@
 import { useEffect, useState } from 'react';
-import { App, Button, Card, Empty, Popconfirm, Space, Switch, Table, Tag, Transfer, Typography } from 'antd';
+import {
+  App,
+  Button,
+  Card,
+  Empty,
+  Popconfirm,
+  Select,
+  Space,
+  Switch,
+  Table,
+  Tag,
+  Transfer,
+  Typography,
+} from 'antd';
 import { ArrowLeftOutlined, SortAscendingOutlined, SortDescendingOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -8,7 +21,7 @@ import UrlCell from '../components/UrlCell';
 import EditableText from '../components/EditableText';
 import { getLink, listAds, replaceLinkAds } from '../api/endpoints';
 import { ApiError } from '../api/client';
-import { fmt } from '../hooks';
+import { fmt, useIsMobile } from '../hooks';
 import { useReadOnly } from '../auth';
 import { naturalCompare } from '../utils/sort';
 
@@ -29,6 +42,7 @@ export default function LinkEditPage() {
   const qc = useQueryClient();
   const { message } = App.useApp();
   const readOnly = useReadOnly();
+  const isMobile = useIsMobile();
   const [transferOpen, setTransferOpen] = useState(false);
   const [targetKeys, setTargetKeys] = useState<string[]>([]);
   const [sortAsc, setSortAsc] = useState(true);
@@ -144,6 +158,43 @@ export default function LinkEditPage() {
     save.mutate(rows);
   };
 
+  const weightEditor = (r: DraftRow, width = 80) => (
+    <EditableText
+      value={r.weight}
+      width={width}
+      align="right"
+      placeholder="0"
+      parse={numParse}
+      invalid={attempted && isWeightBad(r)}
+      onSave={(w) => updateRow(r.adId, { weight: Number(w) })}
+    />
+  );
+  const limitEditor = (r: DraftRow, width = 100) => (
+    <EditableText
+      value={r.dailyLimit}
+      width={width}
+      align="right"
+      placeholder="0"
+      parse={numParse}
+      display={(x) => fmt(Number(x))}
+      invalid={attempted && isLimitBad(r)}
+      onSave={(l) => updateRow(r.adId, { dailyLimit: Number(l) })}
+    />
+  );
+  const noteEditor = (r: DraftRow, width = 180) => (
+    <EditableText value={r.note} width={width} maxLength={200} onSave={(note) => updateRow(r.adId, { note })} />
+  );
+  const statusSwitch = (r: DraftRow) => (
+    <Switch size="small" checked={r.status} disabled={readOnly} onChange={(c) => updateRow(r.adId, { status: c })} />
+  );
+  const removeButton = (r: DraftRow) => (
+    <Popconfirm title={`将广告 ${r.name} 移出此广告单？`} onConfirm={() => removeRow(r.adId)}>
+      <Button danger size="small">
+        移除
+      </Button>
+    </Popconfirm>
+  );
+
   const columns = [
     { title: '序列', width: 60, align: 'center' as const, render: (_: unknown, __: DraftRow, i: number) => i + 1 },
     { title: '名称（不可修改）', dataIndex: 'name', width: 180, render: (v: string) => <b className="name-cell">{v}</b> },
@@ -153,68 +204,32 @@ export default function LinkEditPage() {
       dataIndex: 'weight',
       width: 110,
       align: 'right' as const,
-      render: (v: number, r: DraftRow) => (
-        <EditableText
-          value={v}
-          width={80}
-          align="right"
-          placeholder="0"
-          parse={numParse}
-          invalid={attempted && isWeightBad(r)}
-          onSave={(w) => updateRow(r.adId, { weight: Number(w) })}
-        />
-      ),
+      render: (_: number, r: DraftRow) => weightEditor(r),
     },
     {
       title: '量级',
       dataIndex: 'dailyLimit',
       width: 130,
       align: 'right' as const,
-      render: (v: number, r: DraftRow) => (
-        <EditableText
-          value={v}
-          width={100}
-          align="right"
-          placeholder="0"
-          parse={numParse}
-          display={(x) => fmt(Number(x))}
-          invalid={attempted && isLimitBad(r)}
-          onSave={(l) => updateRow(r.adId, { dailyLimit: Number(l) })}
-        />
-      ),
+      render: (_: number, r: DraftRow) => limitEditor(r),
     },
     {
       title: '备注（= 广告描述 · 跨链接同步）',
       dataIndex: 'note',
-      render: (v: string, r: DraftRow) => (
-        <EditableText value={v} width={180} maxLength={200} onSave={(note) => updateRow(r.adId, { note })} />
-      ),
+      render: (_: string, r: DraftRow) => noteEditor(r),
     },
     {
       title: '状态',
       dataIndex: 'status',
       width: 80,
       align: 'center' as const,
-      render: (v: boolean, r: DraftRow) => (
-        <Switch
-          size="small"
-          checked={v}
-          disabled={readOnly}
-          onChange={(c) => updateRow(r.adId, { status: c })}
-        />
-      ),
+      render: (_: boolean, r: DraftRow) => statusSwitch(r),
     },
     {
       title: '编辑',
       width: 80,
       align: 'center' as const,
-      render: (_: unknown, r: DraftRow) => (
-        <Popconfirm title={`将广告 ${r.name} 移出此广告单？`} onConfirm={() => removeRow(r.adId)}>
-          <Button danger size="small">
-            移除
-          </Button>
-        </Popconfirm>
-      ),
+      render: (_: unknown, r: DraftRow) => removeButton(r),
     },
   ];
 
@@ -258,7 +273,7 @@ export default function LinkEditPage() {
           </div>
         }
         extra={
-          readOnly ? (
+          isMobile ? undefined : readOnly ? (
             <Tag color="cyan">只读</Tag>
           ) : (
             <Space wrap>
@@ -270,7 +285,48 @@ export default function LinkEditPage() {
           )
         }
       >
+        {isMobile && !readOnly && (
+          <Space wrap style={{ marginBottom: 10 }}>
+            <Button onClick={openTransfer}>编辑广告单内广告</Button>
+            <Button type="primary" loading={save.isPending} disabled={!dirty} onClick={onSubmit}>
+              提交
+            </Button>
+          </Space>
+        )}
         {rows.length ? (
+          isMobile ? (
+            <div className="m-list">
+              {/* Điện thoại: tự xếp theo tên (tên quảng cáo đã được đặt để sắp xếp tự nhiên, aj02 < aj10) */}
+              {rows
+                .slice()
+                .sort((a, b) => naturalCompare(a.name, b.name))
+                .map((r, i) => (
+                <div key={r.adId} className="m-item">
+                  <div className="m-item-top">
+                    <span className="m-item-seq">{i + 1}</span>
+                    <b className="m-item-name">{r.name}</b>
+                    {statusSwitch(r)}
+                  </div>
+                  <a className="m-item-url url-text" href={r.targetUrl} target="_blank" rel="noreferrer">
+                    {r.targetUrl}
+                  </a>
+                  <div className="m-item-row">
+                    <span>权重 {weightEditor(r, 70)}</span>
+                    <span>量级 {limitEditor(r, 90)}</span>
+                  </div>
+                  <div className="m-item-row">
+                    <span className="m-item-note">备注 {noteEditor(r, 170)}</span>
+                  </div>
+                  {!readOnly && <div className="m-item-actions">{removeButton(r)}</div>}
+                </div>
+              ))}
+              {!readOnly && (
+                <div style={{ color: '#b7bccb', fontSize: 12, marginTop: 10 }}>
+                  点击「权重」「量级」「备注」可直接编辑，改完点「提交」保存；0 表示不限制。
+                </div>
+              )}
+            </div>
+          ) : (
           <>
             <Table
               rowKey="adId"
@@ -287,6 +343,7 @@ export default function LinkEditPage() {
               </div>
             )}
           </>
+          )
         ) : (
           <Empty description={readOnly ? '此广告单暂无广告' : '此广告单暂无广告 · 点击右上角「编辑广告单内广告」添加'} />
         )}
@@ -297,6 +354,7 @@ export default function LinkEditPage() {
           style={{ marginTop: 18 }}
           title="广告单内广告编辑"
           extra={
+            isMobile ? undefined : (
             <Space>
               <Button
                 icon={sortAsc ? <SortAscendingOutlined /> : <SortDescendingOutlined />}
@@ -309,8 +367,34 @@ export default function LinkEditPage() {
                 确定
               </Button>
             </Space>
+            )
           }
         >
+          {isMobile ? (
+            <>
+              <Select
+                mode="multiple"
+                showSearch
+                allowClear
+                style={{ width: '100%' }}
+                placeholder="搜索并选择广告"
+                loading={allAds.isFetching}
+                value={targetKeys}
+                onChange={(keys) => setTargetKeys(keys)}
+                optionFilterProp="label"
+                options={(allAds.data?.items ?? [])
+                  .slice()
+                  .sort((a, b) => naturalCompare(a.name, b.name))
+                  .map((a) => ({ value: a.id, label: a.description ? `${a.name} · ${a.description}` : a.name }))}
+              />
+              <Space style={{ marginTop: 12 }}>
+                <Button onClick={() => setTransferOpen(false)}>取消</Button>
+                <Button type="primary" onClick={applyTransfer}>
+                  确定
+                </Button>
+              </Space>
+            </>
+          ) : (
           <Transfer
             dataSource={(allAds.data?.items ?? [])
               .slice()
@@ -324,6 +408,7 @@ export default function LinkEditPage() {
             showSearch
             filterOption={(input, item) => (item.title ?? '').toLowerCase().includes(input.toLowerCase())}
           />
+          )}
           <div style={{ color: '#b7bccb', fontSize: 12, marginTop: 10 }}>
             选择后点「确定」加入列表；新增广告的权重/量级默认为 0。
           </div>

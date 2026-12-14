@@ -134,3 +134,65 @@ body {
   font-size: 12px;
   color: #8a91a5;
 }
+
+/* ── Danh sách dạng thẻ cho điện thoại (链接管理 / 链接编辑) ── */
+.m-card > .ant-card-body {
+  padding: 4px 14px 12px;
+}
+.m-item {
+  padding: 12px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+.m-item:last-child {
+  border-bottom: 0;
+}
+.m-item-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.m-item-seq {
+  color: #b7bccb;
+  font-size: 12px;
+  min-width: 18px;
+}
+.m-item-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.m-item-sub,
+.m-item-url {
+  display: block;
+  margin: 4px 0 0 26px;
+  color: #8a91a5;
+  font-size: 12px;
+  word-break: break-all;
+}
+.m-item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 8px 0 0 26px;
+  font-size: 12px;
+  color: #8a91a5;
+}
+.m-item-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #8a91a5;
+}
+.m-item-note > span,
+.m-item-row > span > span {
+  color: #2a3040;
+  font-size: 13px;
+}
+.m-item-actions {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 0 26px;
+}
