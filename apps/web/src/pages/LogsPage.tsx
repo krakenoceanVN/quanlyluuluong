@@ -79,7 +79,7 @@ export default function LogsPage() {
   const { user: me } = useAuth();
   const isAdmin = me?.role === 'ADMIN';
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(50);
   const [module, setModule] = useState<string | undefined>();
   const [userId, setUserId] = useState<string | undefined>();
   const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null);

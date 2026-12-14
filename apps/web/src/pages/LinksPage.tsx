@@ -16,6 +16,7 @@ import {
 } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { useDebounce } from '../hooks';
+import { useReadOnly } from '../auth';
 import { naturalCompare } from '../utils/sort';
 import type { LinkRow } from '../types';
 
@@ -23,8 +24,9 @@ export default function LinksPage() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const { message } = App.useApp();
+  const readOnly = useReadOnly();
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(50);
   const [keyword, setKeyword] = useState('');
   const deb = useDebounce(keyword);
   const [showForm, setShowForm] = useState(false);
@@ -146,11 +148,16 @@ export default function LinksPage() {
       width: 80,
       align: 'center' as const,
       render: (v: boolean, r: LinkRow) => (
-        <Switch size="small" checked={v} onChange={(c) => toggle.mutate({ id: r.id, status: c })} />
+        <Switch
+          size="small"
+          checked={v}
+          disabled={readOnly}
+          onChange={(c) => toggle.mutate({ id: r.id, status: c })}
+        />
       ),
     },
     {
-      title: '备注（点击编辑·回车生效）',
+      title: readOnly ? '备注' : '备注（点击编辑·回车生效）',
       dataIndex: 'note',
       render: (v: string, r: LinkRow) => (
         <EditableText value={v} onSave={(note) => saveNote.mutate({ id: r.id, note })} width={160} />
@@ -196,9 +203,11 @@ export default function LinksPage() {
               }}
               style={{ width: 240 }}
             />
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-              新建链接
-            </Button>
+            {!readOnly && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+                新建链接
+              </Button>
+            )}
           </Space>
         }
       />
@@ -207,7 +216,7 @@ export default function LinksPage() {
           rowKey="id"
           size="middle"
           loading={isFetching}
-          columns={columns}
+          columns={readOnly ? columns.filter((c) => c.title !== '编辑') : columns}
           dataSource={data?.items ?? []}
           scroll={{ x: 'max-content' }}
           pagination={{

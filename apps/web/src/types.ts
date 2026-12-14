@@ -1,13 +1,22 @@
+/** VIEWER = 只读：可查看，不可新建/修改/删除（服务端同样拦截）。 */
+export type UserRole = 'ADMIN' | 'OPERATOR' | 'VIEWER';
+
+export const ROLE_LABEL: Record<UserRole, string> = {
+  ADMIN: '管理员',
+  OPERATOR: '操作员',
+  VIEWER: '只读',
+};
+
 export interface AuthUser {
   id: string;
   username: string;
-  role: 'ADMIN' | 'OPERATOR';
+  role: UserRole;
 }
 
 export interface UserRow {
   id: string;
   username: string;
-  role: 'ADMIN' | 'OPERATOR';
+  role: UserRole;
   createdAt: string;
 }
 
@@ -24,8 +33,17 @@ export interface Tracker {
   description: string;
   code: string;
   usageCount: number;
+  /** Links this tracker is bound to (non-deleted; disabled ones have status=false). List endpoint only. */
+  links?: TrackerLink[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TrackerLink {
+  id: string;
+  name: string;
+  shortCode: string;
+  status: boolean;
 }
 
 export interface Ad {

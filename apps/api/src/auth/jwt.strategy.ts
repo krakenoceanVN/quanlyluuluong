@@ -1,3 +1,4 @@
+import type { UserRole } from '../common/decorators/roles.decorator';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
@@ -7,7 +8,7 @@ import { AuthUser } from '../common/decorators/current-user.decorator';
 export interface JwtPayload {
   sub: string;
   username: string;
-  role: 'ADMIN' | 'OPERATOR';
+  role: UserRole;
   type: 'access' | 'refresh';
 }
 

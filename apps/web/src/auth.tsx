@@ -51,3 +51,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 
 export const useAuth = () => useContext(Ctx);
+
+/** Tài khoản VIEWER (只读): ẩn/khóa mọi thao tác ghi. Server cũng chặn (403) nên đây chỉ là UX. */
+export const useReadOnly = () => useContext(Ctx).user?.role === 'VIEWER';

@@ -9,6 +9,7 @@ import EditableText from '../components/EditableText';
 import { getLink, listAds, replaceLinkAds } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { fmt } from '../hooks';
+import { useReadOnly } from '../auth';
 import { naturalCompare } from '../utils/sort';
 
 /** Local draft row — weight/dailyLimit may be null (mới thêm, chưa nhập) → hiển thị "—". */
@@ -27,6 +28,7 @@ export default function LinkEditPage() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const { message } = App.useApp();
+  const readOnly = useReadOnly();
   const [transferOpen, setTransferOpen] = useState(false);
   const [targetKeys, setTargetKeys] = useState<string[]>([]);
   const [sortAsc, setSortAsc] = useState(true);
@@ -194,7 +196,12 @@ export default function LinkEditPage() {
       width: 80,
       align: 'center' as const,
       render: (v: boolean, r: DraftRow) => (
-        <Switch size="small" checked={v} onChange={(c) => updateRow(r.adId, { status: c })} />
+        <Switch
+          size="small"
+          checked={v}
+          disabled={readOnly}
+          onChange={(c) => updateRow(r.adId, { status: c })}
+        />
       ),
     },
     {
@@ -251,24 +258,37 @@ export default function LinkEditPage() {
           </div>
         }
         extra={
-          <Space wrap>
-            <Button onClick={openTransfer}>编辑广告单内广告</Button>
-            <Button type="primary" loading={save.isPending} disabled={!dirty} onClick={onSubmit}>
-              提交
-            </Button>
-          </Space>
+          readOnly ? (
+            <Tag color="cyan">只读</Tag>
+          ) : (
+            <Space wrap>
+              <Button onClick={openTransfer}>编辑广告单内广告</Button>
+              <Button type="primary" loading={save.isPending} disabled={!dirty} onClick={onSubmit}>
+                提交
+              </Button>
+            </Space>
+          )
         }
       >
         {rows.length ? (
           <>
-            <Table rowKey="adId" size="small" pagination={false} columns={columns} dataSource={rows} scroll={{ x: 'max-content' }} />
-            <div style={{ color: '#b7bccb', fontSize: 12, marginTop: 10 }}>
-              提示：点击「权重」「量级」「备注」可直接编辑；广告组成、权重与量级修改后需点击右上角「提交」保存。
-              新增广告的权重/量级默认为 0；留空保存也会按 0 处理，0 表示不限制。
-            </div>
+            <Table
+              rowKey="adId"
+              size="small"
+              pagination={false}
+              columns={readOnly ? columns.filter((c) => c.title !== '编辑') : columns}
+              dataSource={rows}
+              scroll={{ x: 'max-content' }}
+            />
+            {!readOnly && (
+              <div style={{ color: '#b7bccb', fontSize: 12, marginTop: 10 }}>
+                提示：点击「权重」「量级」「备注」可直接编辑；广告组成、权重与量级修改后需点击右上角「提交」保存。
+                新增广告的权重/量级默认为 0；留空保存也会按 0 处理，0 表示不限制。
+              </div>
+            )}
           </>
         ) : (
-          <Empty description="此广告单暂无广告 · 点击右上角「编辑广告单内广告」添加" />
+          <Empty description={readOnly ? '此广告单暂无广告' : '此广告单暂无广告 · 点击右上角「编辑广告单内广告」添加'} />
         )}
       </Card>
 
