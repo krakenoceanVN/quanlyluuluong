@@ -1,5 +1,22 @@
 import { useState } from 'react';
-import { App, Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Switch, Table, Tag, type TableColumnsType } from 'antd';
+import {
+  App,
+  Button,
+  Card,
+  Empty,
+  Form,
+  Input,
+  Modal,
+  Pagination,
+  Popconfirm,
+  Select,
+  Space,
+  Spin,
+  Switch,
+  Table,
+  Tag,
+  type TableColumnsType,
+} from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -15,7 +32,7 @@ import {
   updateLink,
 } from '../api/endpoints';
 import { ApiError } from '../api/client';
-import { useDebounce } from '../hooks';
+import { useDebounce, useIsMobile } from '../hooks';
 import { useReadOnly } from '../auth';
 import { naturalCompare } from '../utils/sort';
 import type { LinkRow } from '../types';
@@ -25,6 +42,7 @@ export default function LinksPage() {
   const qc = useQueryClient();
   const { message } = App.useApp();
   const readOnly = useReadOnly();
+  const isMobile = useIsMobile();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [keyword, setKeyword] = useState('');
@@ -172,19 +190,91 @@ export default function LinksPage() {
           <Button size="small" onClick={() => openEdit(r)}>
             修改
           </Button>
-          <Popconfirm
-            title={`确认删除链接 ${r.name}？`}
-            disabled={r.adCount > 0}
-            onConfirm={() => remove.mutate(r.id)}
-          >
-            <Button danger size="small" disabled={r.adCount > 0} title={r.adCount > 0 ? '仅可删除不包含广告的链接' : ''}>
-              删除
-            </Button>
-          </Popconfirm>
+          {deleteButton(r)}
         </Space>
       ),
     },
   ];
+
+  const pagination = {
+    current: page,
+    pageSize,
+    total: data?.total ?? 0,
+    showSizeChanger: true,
+    onChange: (p: number, ps: number) => {
+      setPage(p);
+      setPageSize(ps);
+    },
+  };
+
+  const deleteButton = (r: LinkRow) => (
+    <Popconfirm title={`确认删除链接 ${r.name}？`} disabled={r.adCount > 0} onConfirm={() => remove.mutate(r.id)}>
+      <Button danger size="small" disabled={r.adCount > 0} title={r.adCount > 0 ? '仅可删除不包含广告的链接' : ''}>
+        删除
+      </Button>
+    </Popconfirm>
+  );
+
+  /** Điện thoại: mỗi link là một khối dọc (tên + công tắc, mô tả, số quảng cáo, ghi chú, nút) — không cuộn ngang. */
+  const mobileList = () => {
+    const items = (data?.items ?? []).slice().sort((a, b) => naturalCompare(a.name, b.name));
+    return (
+      <Spin spinning={isFetching}>
+        {items.length ? (
+          <div className="m-list">
+            {items.map((r, i) => (
+              <div key={r.id} className="m-item">
+                <div className="m-item-top">
+                  <span className="m-item-seq">{(page - 1) * pageSize + i + 1}</span>
+                  <a className="m-item-name" onClick={() => nav(`/links/${r.id}`)}>
+                    {r.name}
+                  </a>
+                  <Switch
+                    size="small"
+                    checked={r.status}
+                    disabled={readOnly}
+                    onChange={(c) => toggle.mutate({ id: r.id, status: c })}
+                  />
+                </div>
+                {r.description && <div className="m-item-sub">{r.description}</div>}
+                <div className="m-item-row">
+                  <span>
+                    广告数{' '}
+                    <Tag
+                      color={r.adCount ? 'green' : 'default'}
+                      style={{ cursor: 'pointer', marginInlineEnd: 0 }}
+                      onClick={() => nav(`/links/${r.id}`)}
+                    >
+                      {r.adCount}
+                    </Tag>
+                  </span>
+                  <span className="m-item-note">
+                    备注 <EditableText value={r.note} onSave={(note) => saveNote.mutate({ id: r.id, note })} width={150} />
+                  </span>
+                </div>
+                <div className="m-item-actions">
+                  <Button size="small" type="primary" ghost onClick={() => nav(`/links/${r.id}`)}>
+                    广告单
+                  </Button>
+                  {!readOnly && (
+                    <>
+                      <Button size="small" onClick={() => openEdit(r)}>
+                        修改
+                      </Button>
+                      {deleteButton(r)}
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          !isFetching && <Empty />
+        )}
+        <Pagination {...pagination} size="small" simple style={{ marginTop: 12, textAlign: 'center' }} />
+      </Spin>
+    );
+  };
 
   return (
     <>
@@ -201,7 +291,7 @@ export default function LinksPage() {
                 setKeyword(e.target.value);
                 setPage(1);
               }}
-              style={{ width: 240 }}
+              style={{ width: isMobile ? 'calc(100vw - 140px)' : 240 }}
             />
             {!readOnly && (
               <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
@@ -211,25 +301,20 @@ export default function LinksPage() {
           </Space>
         }
       />
-      <Card>
-        <Table
-          rowKey="id"
-          size="middle"
-          loading={isFetching}
-          columns={readOnly ? columns.filter((c) => c.title !== '编辑') : columns}
-          dataSource={data?.items ?? []}
-          scroll={{ x: 'max-content' }}
-          pagination={{
-            current: page,
-            pageSize,
-            total: data?.total ?? 0,
-            showSizeChanger: true,
-            onChange: (p, ps) => {
-              setPage(p);
-              setPageSize(ps);
-            },
-          }}
-        />
+      <Card className={isMobile ? 'm-card' : undefined}>
+        {isMobile ? (
+          mobileList()
+        ) : (
+          <Table
+            rowKey="id"
+            size="middle"
+            loading={isFetching}
+            columns={readOnly ? columns.filter((c) => c.title !== '编辑') : columns}
+            dataSource={data?.items ?? []}
+            scroll={{ x: 'max-content' }}
+            pagination={pagination}
+          />
+        )}
       </Card>
 
       <Modal
