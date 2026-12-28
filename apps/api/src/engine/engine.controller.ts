@@ -65,11 +65,17 @@ function attrEscape(s: string): string {
 export interface RedirectTiming {
   /** Sau khi trang tải xong (mọi script thống kê đã tải) chờ thêm bấy nhiêu ms để chúng kịp gửi dữ liệu. */
   afterLoadMs: number;
-  /** Trần tuyệt đối: quá mốc này thì chuyển luôn dù script thống kê chưa tải xong (mạng chậm, host bị chặn…). */
+  /** Trần tính từ lúc đọc xong HTML (mọi script đồng bộ đã chạy): quá mốc này thì chuyển dù 51la còn đang gửi. */
   maxWaitMs: number;
+  /** Trần tuyệt đối tính từ đầu trang: chuyển luôn kể cả khi một script thống kê đồng bộ bị treo. */
+  hardMaxMs: number;
 }
 
-export const DEFAULT_REDIRECT_TIMING: RedirectTiming = { afterLoadMs: 300, maxWaitMs: 1500 };
+export const DEFAULT_REDIRECT_TIMING: RedirectTiming = {
+  afterLoadMs: 300,
+  maxWaitMs: 1500,
+  hardMaxMs: 5000,
+};
 
 /** Đọc số ms từ env, kẹp trong [0, 10000]; sai định dạng → giá trị mặc định. */
 export function readTimingMs(raw: unknown, fallback: number): number {
@@ -89,15 +95,27 @@ export function redirectPage(
   const attrSafe = attrEscape(targetUrl);
   const after = Math.max(0, Math.round(timing.afterLoadMs));
   const max = Math.max(0, Math.round(timing.maxWaitMs));
-  // Trước đây cố định 120ms → SDK thống kê (51la…) thường chưa kịp gửi dữ liệu đã bị chuyển trang.
-  // Nay: chờ sự kiện load (script đồng bộ + script chèn động như hm.js đều đã tải) + `after` ms,
-  // nhưng không bao giờ quá `max` ms kể từ lúc chạy tới đây.
+  const hard = Math.max(0, Math.round(timing.hardMaxMs));
+  // Script chuyển trang đặt TRƯỚC mã thống kê: script đồng bộ (SDK 51la) chặn việc đọc HTML, nên nếu đặt
+  // sau thì trần thời gian chưa được hẹn khi SDK treo. Thứ tự quyết định chuyển trang:
+  //   1. load + `after` ms, và không còn request XHR nào tới 51.la đang gửi (n = 0);
+  //      Baidu gửi bằng ảnh nên đã được sự kiện load chờ sẵn, còn XHR thì không.
+  //   2. quá `max` ms kể từ DOMContentLoaded → chuyển dù 51la chưa gửi xong.
+  //   3. quá `hard` ms kể từ đầu trang → chuyển dù script thống kê còn treo.
+  // Chỉ đếm request, không đổi nội dung gửi; lỗi khi theo dõi không được cản việc gửi hay chuyển trang.
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<title>跳转中…</title>${sanitizeTrackers(trackers)}
-<script>(function(){var d=0;function go(){if(d)return;d=1;location.replace(${jsSafe})}
-setTimeout(go,${max});
-function arm(){setTimeout(go,${after})}
+<title>跳转中…</title><script>(function(){var d=0,r=0,n=0;
+function go(){if(d)return;d=1;location.replace(${jsSafe})}
+function chk(){if(r&&n<=0)go()}
+setTimeout(go,${hard});
+try{var P=XMLHttpRequest.prototype,o=P.open,s=P.send;
+P.open=function(m,u){try{this.__la=/^(https?:)?\\/\\/([\\w-]+\\.)*51\\.la([:\\/?]|$)/i.test(String(u))}catch(e){}return o.apply(this,arguments)};
+P.send=function(){if(this.__la){try{this.addEventListener('loadend',function f(){this.removeEventListener('loadend',f);n--;chk()});n++}catch(e){}}return s.apply(this,arguments)}}catch(e){}
+function cap(){setTimeout(go,${max})}
+function arm(){setTimeout(function(){r=1;chk()},${after})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',cap);else cap();
 if(document.readyState==='complete')arm();else window.addEventListener('load',arm);})();</script>
+${sanitizeTrackers(trackers)}
 <noscript><meta http-equiv="refresh" content="0;url=${attrSafe}"></noscript>
 </head><body></body></html>`;
 }
@@ -119,6 +137,10 @@ export class EngineController {
       maxWaitMs: readTimingMs(
         config.get('REDIRECT_MAX_WAIT_MS'),
         DEFAULT_REDIRECT_TIMING.maxWaitMs,
+      ),
+      hardMaxMs: readTimingMs(
+        config.get('REDIRECT_HARD_MAX_MS'),
+        DEFAULT_REDIRECT_TIMING.hardMaxMs,
       ),
     };
   }
